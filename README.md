@@ -1,36 +1,41 @@
 # EV Battery Health Prediction Using Machine Learning
 
-A machine learning regression project that predicts the State of Health (SoH) of a lithium-ion battery using recorded battery measurements.
+Predicts the State of Health (SoH) of a lithium-ion battery from the
+measurements of one full discharge cycle.
 
 ## Dataset
+EV Lithium Ion Battery SoH Dataset (Mendeley Data): 168 labelled cycles,
+ambient temperature 24 C, single battery.
+Source: add the Mendeley link here.
 
-**EV Lithium Ion Battery State of Health Dataset**
+Model input: `data/processed/EV_Battery_Model_Dataset.csv`
 
-- Source: Mendeley Data
-- Dataset link: [https://data.mendeley.com/datasets/7ctkcfnsdw/2]
-- Number of labelled cycles: 168
-- Battery type: Lithium-ion
+## Method
+1. Aggregated 50,285 raw measurements into 168 cycle-level records and
+   merged three files.
+2. Removed duplicate columns, the constant temperature column and
+   discharge capacity (SoH is capacity divided by initial capacity, so
+   it would leak the target).
+3. Validated with time-ordered cross-validation.
+4. Final model: Linear Regression with StandardScaler on 8 features.
+   Holdout MAE 0.09, R2 0.998.
 
-## Project Status
+## Project structure
+- `data/raw`: original Excel files
+- `data/processed`: cleaned dataset
+- `notebooks`: data preparation, modelling and EDA
+- `models`: saved model and feature list
+- `app`: Flask dashboard with SQLite prediction history
 
-work in progress
-
-## Technologies
-
-- Python
-- Pandas and NumPy
-- Matplotlib and Seaborn
-- Scikit-learn
-- Flask (planned for backend development)
+## Run the app
+    pip install -r requirements.txt
+    python app/app.py
+Then open http://127.0.0.1:5000
 
 ## Limitations
-
-- Uses recorded battery data rather than live EV data.
-- Does not directly connect to an EV, scooter, or Battery Management System (BMS).
-- The dataset contains measurements recorded at a constant ambient temperature of 24°C.
-- The dataset represents a particular lithium-ion battery experiment, so predictions may not generalize to other batteries.
-- Prediction accuracy depends on the quality and limitations of the dataset.
-
-## Project Objective
-
-To develop a machine learning system that analyses battery measurements and predicts the State of Health (SoH) of a lithium-ion battery.
+- One battery, one temperature (24 C), 168 cycles.
+- The model depends on discharge duration, so it works as a capacity
+  estimator on full constant-current discharges.
+- Inputs outside the training range give unreliable results, so the
+  app rejects them.
+- Recorded data only, with no live EV or BMS connection.
