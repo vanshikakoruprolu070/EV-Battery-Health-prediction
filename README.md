@@ -6,7 +6,8 @@ measurements of one full discharge cycle.
 ## Dataset
 EV Lithium Ion Battery SoH Dataset (Mendeley Data): 168 labelled cycles,
 ambient temperature 24 C, single battery.
-Source: add the Mendeley link here.
+Source: Veeramsetty, V., "EV Lithium Ion Battery State of Health Dataset",
+Mendeley Data. https://data.mendeley.com/datasets/7ctkcfnsdw
 
 Model input: `data/processed/EV_Battery_Model_Dataset.csv`
 
