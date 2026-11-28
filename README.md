@@ -40,3 +40,6 @@ Then open http://127.0.0.1:5000
 - Inputs outside the training range give unreliable results, so the
   app rejects them.
 - Recorded data only, with no live EV or BMS connection.
+- The logger's sampling interval changed from about 18.7 s to 9.4 s per
+  sample between cycles 82 and 86, so Measurement_Count partly reflects
+  the recording setup and is not a pure battery measurement.
