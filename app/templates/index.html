@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EV Battery Health Dashboard</title>
+  <style>
+    :root {
+      --bg: #f4f6fb; --card: #ffffff; --text: #1d2433; --muted: #6b7385;
+      --line: #e3e7f0; --accent: #2f6fed; --good: #1a9e5c; --warn: #d99a00; --bad: #d64545;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #10141c; --card: #181e2a; --text: #e8ecf5; --muted: #9aa3b5;
+        --line: #2a3243; --accent: #6c9bff;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--text); }
+    header { padding: 18px 24px; background: var(--card); border-bottom: 1px solid var(--line); }
+    header h1 { margin: 0; font-size: 1.3rem; }
+    header p { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
+    main { max-width: 1100px; margin: 0 auto; padding: 20px; display: grid; gap: 16px;
+           grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+    .wide { grid-column: 1 / -1; }
+    h2 { font-size: 1rem; margin: 0 0 12px; }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 3px; }
+    .field input { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px;
+                   background: var(--bg); color: var(--text); }
+    .field small { color: var(--muted); font-size: 0.7rem; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+    button { padding: 10px 16px; border-radius: 8px; border: 1px solid var(--line); cursor: pointer;
+             background: var(--card); color: var(--text); font-size: 0.9rem; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    #sample-note { color: var(--muted); font-size: 0.8rem; margin-top: 10px; min-height: 1.2em; }
+    #error { color: var(--bad); font-size: 0.9rem; margin-top: 10px; min-height: 1.2em; }
+    .gauge { display: block; width: 100%; max-width: 320px; margin: 0 auto; }
+    .track { fill: none; stroke: var(--line); stroke-width: 14; stroke-linecap: round; }
+    .fill { fill: none; stroke: var(--accent); stroke-width: 14; stroke-linecap: round;
+            transition: stroke-dashoffset 0.6s ease, stroke 0.3s; }
+    .big { font-size: 26px; font-weight: 700; fill: var(--text); }
+    #soh-status { text-align: center; font-size: 1.1rem; font-weight: 600; margin-top: 4px; }
+    .legend { text-align: center; color: var(--muted); font-size: 0.75rem; margin-top: 8px; }
+    .chart { width: 100%; height: auto; }
+    .grid { stroke: var(--line); stroke-width: 1; }
+    .axis { fill: var(--muted); font-size: 11px; }
+    .tableWrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 8px; text-align: left; font-size: 0.85rem; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-weight: 600; }
+    @media (max-width: 500px) { .fields { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>EV Battery Health Dashboard</h1>
+    <p>Predict the State of Health (SoH) of a lithium-ion battery from one full discharge cycle.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Discharge cycle measurements</h2>
+      <div class="fields" id="fields"></div>
+      <div class="actions">
+        <button class="primary" onclick="predict()">Predict SoH</button>
+        <button onclick="fillSample()">Load sample row</button>
+      </div>
+      <div id="sample-note"></div>
+      <div id="error"></div>
+    </section>
+
+    <section class="card">
+      <h2>Predicted battery health</h2>
+      <svg class="gauge" viewBox="0 0 200 120">
+        <path class="track" d="M 20 100 A 80 80 0 0 1 180 100"></path>
+        <path id="gauge-arc" class="fill" d="M 20 100 A 80 80 0 0 1 180 100"
+              stroke-dasharray="251.33" stroke-dashoffset="251.33"></path>
+        <text id="soh-value" class="big" x="100" y="92" text-anchor="middle">--</text>
+      </svg>
+      <div id="soh-status">Waiting for input</div>
+      <div class="legend">Excellent 90+ &middot; Good 80-90 &middot; Fair 70-80 &middot; Poor below 70</div>
+    </section>
+
+    <section class="card wide">
+      <h2>SoH degradation over cycles (training data)</h2>
+      <svg id="trend" class="chart" viewBox="0 0 600 240"></svg>
+    </section>
+
+    <section class="card wide">
+      <h2>Prediction history</h2>
+      <div class="tableWrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Time</th><th>Max time</th><th>Avg voltage</th><th>Predicted SoH (%)</th></tr>
+          </thead>
+          <tbody id="history"></tbody>
+        </table>
+      </div>
+      <div class="actions"><button onclick="clearHistory()">Clear history</button></div>
+    </section>
+  </main>
+
+  <script id="config" type="application/json">{{ config | tojson }}</script>
+
+  <script>
+    const CFG = JSON.parse(document.getElementById("config").textContent);
+    const FEATURES = CFG.features;
+    const RANGES = CFG.ranges;
+    const $ = id => document.getElementById(id);
+    let TREND = null;
+    let lastSoh = null;
+
+    const fmt = v => Number(v.toPrecision(4)).toString();
+
+    FEATURES.forEach(f => {
+      const wrap = document.createElement("div");
+      wrap.className = "field";
+      const lab = document.createElement("label");
+      lab.htmlFor = f;
+      lab.textContent = f.replace(/_/g, " ");
+      const inp = document.createElement("input");
+      inp.type = "number";
+      inp.step = "any";
+      inp.id = f;
+      const hint = document.createElement("small");
+      hint.textContent = "Training range: " + fmt(RANGES[f][0]) + " to " + fmt(RANGES[f][1]);
+      wrap.append(lab, inp, hint);
+      $("fields").appendChild(wrap);
+    });
+
+    function status(soh) {
+      if (soh >= 90) return ["Excellent", "var(--good)"];
+      if (soh >= 80) return ["Good", "var(--good)"];
+      if (soh >= 70) return ["Fair", "var(--warn)"];
+      return ["Poor", "var(--bad)"];
+    }
+
+    function showResult(soh) {
+      const pct = Math.max(0, Math.min(100, soh));
+      const arc = $("gauge-arc");
+      const [text, color] = status(soh);
+      arc.style.strokeDashoffset = 251.33 * (1 - pct / 100);
+      arc.style.stroke = color;
+      $("soh-value").textContent = soh.toFixed(2) + "%";
+      $("soh-status").textContent = text;
+      $("soh-status").style.color = color;
+      lastSoh = soh;
+      drawTrend();
+    }
+
+    function drawTrend() {
+      if (!TREND) return;
+      const W = 600, H = 240;
+      const m = { l: 44, r: 12, t: 12, b: 30 };
+      const xs = TREND.cycle, ys = TREND.soh;
+      const xmin = Math.min(...xs), xmax = Math.max(...xs);
+      const ymin = 50, ymax = 105;
+      const X = v => m.l + (v - xmin) / (xmax - xmin) * (W - m.l - m.r);
+      const Y = v => H - m.b - (Math.max(ymin, Math.min(ymax, v)) - ymin) / (ymax - ymin) * (H - m.t - m.b);
+
+      let s = "";
+      for (let g = 50; g <= 100; g += 10) {
+        s += '<line class="grid" x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + Y(g) + '" y2="' + Y(g) + '"></line>';
+        s += '<text class="axis" text-anchor="end" x="' + (m.l - 6) + '" y="' + (Y(g) + 4) + '">' + g + '</text>';
+      }
+      [xmin, Math.round((xmin + xmax) / 2), xmax].forEach(c => {
+        s += '<text class="axis" text-anchor="middle" x="' + X(c) + '" y="' + (H - 8) + '">' + c + '</text>';
+      });
+      s += '<text class="axis" text-anchor="middle" x="' + ((W + m.l) / 2) + '" y="' + (H + 2) + '"></text>';
+
+      const pts = xs.map((x, i) => X(x) + "," + Y(ys[i])).join(" ");
+      s += '<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="' + pts + '"></polyline>';
+
+      s += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + Y(80) + '" y2="' + Y(80) +
+           '" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="6 4"></line>';
+      s += '<text class="axis" x="' + (W - m.r - 4) + '" y="' + (Y(80) - 5) + '" text-anchor="end" fill="var(--warn)">80% line</text>';
+
+      if (lastSoh !== null) {
+        s += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + Y(lastSoh) + '" y2="' + Y(lastSoh) +
+             '" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="3 3"></line>';
+        s += '<text class="axis" x="' + (m.l + 4) + '" y="' + (Y(lastSoh) - 5) + '" fill="var(--bad)">Latest prediction ' +
+             lastSoh.toFixed(2) + '%</text>';
+      }
+      $("trend").innerHTML = s;
+    }
+
+    async function loadTrend() {
+      const res = await fetch("/api/trend");
+      TREND = await res.json();
+      drawTrend();
+    }
+
+    async function loadHistory() {
+      const res = await fetch("/history");
+      const rows = await res.json();
+      const body = $("history");
+      body.innerHTML = "";
+      rows.forEach(r => {
+        const tr = document.createElement("tr");
+        [r.id, r.created_at, r.Maximum_Time, r.Average_Voltage.toFixed(3), r.predicted_soh].forEach(v => {
+          const td = document.createElement("td");
+          td.textContent = v;
+          tr.appendChild(td);
+        });
+        body.appendChild(tr);
+      });
+    }
+
+    async function fillSample() {
+      const res = await fetch("/api/sample");
+      const s = await res.json();
+      FEATURES.forEach(f => { $(f).value = s.values[f]; });
+      $("sample-note").textContent =
+        "Loaded a real row from the dataset (cycle " + s.cycle + ", actual SoH " + s.soh.toFixed(2) + "%).";
+      $("error").textContent = "";
+    }
+
+    async function predict() {
+      const payload = {};
+      FEATURES.forEach(f => { payload[f] = $(f).value; });
+      const res = await fetch("/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (res.ok) {
+        $("error").textContent = "";
+        showResult(data.soh);
+        loadHistory();
+      } else {
+        $("error").textContent = data.error;
+      }
+    }
+
+    async function clearHistory() {
+      if (!confirm("Delete all saved predictions?")) return;
+      await fetch("/api/clear", { method: "POST" });
+      loadHistory();
+    }
+
+    loadTrend();
+    loadHistory();
+  </script>
+</body>
+</html>
