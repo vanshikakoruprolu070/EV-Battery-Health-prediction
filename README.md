@@ -26,12 +26,17 @@ Model input: `data/processed/EV_Battery_Model_Dataset.csv`
 - `data/processed`: cleaned dataset
 - `notebooks`: data preparation, modelling and EDA
 - `models`: saved model and feature list
-- `app`: Flask dashboard with SQLite prediction history
+- `app`: Streamlit dashboard (`streamlit_app.py`) with SQLite prediction
+  history. The earlier Flask version (`app.py`) is kept for reference.
 
 ## Run the app
-    pip install -r requirements.txt
-    python app/app.py
-Then open http://127.0.0.1:5000
+```
+pip install -r requirements.txt
+python -m streamlit run app/streamlit_app.py
+```
+Then open http://localhost:8501
+
+![Dashboard](docs/dashboard_predict.png)
 
 ## Limitations
 - One battery, one temperature (24 C), 168 cycles.

@@ -6,3 +6,7 @@ scikit-learn==1.6.1
 openpyxl
 jupyter
 ipykernel
+flask
+joblib
+streamlit
+plotly
