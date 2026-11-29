@@ -7,6 +7,8 @@ from pathlib import Path
 import joblib
 import pandas as pd
 from flask import Flask, jsonify, render_template, request
+from sklearn.base import clone
+from sklearn.metrics import mean_absolute_error, r2_score
 
 BASE = Path(__file__).resolve().parent.parent
 DB_PATH = BASE / "database" / "predictions.db"
@@ -118,5 +120,40 @@ def clear():
     return jsonify(ok=True)
 
 
+_split = int(len(DATA) * 0.8)
+_train = DATA.iloc[:_split]
+_test = DATA.iloc[_split:]
+_m_holdout = clone(model).fit(_train[FEATURES], _train["SoH"])
+_pred_test = _m_holdout.predict(_test[FEATURES])
+_mae = float(mean_absolute_error(_test["SoH"], _pred_test))
+_r2 = float(r2_score(_test["SoH"], _pred_test))
+_split_cycle = int(_test["Cycle"].iloc[0])
+_pred_insample = [round(float(v), 2) for v in model.predict(DATA[FEATURES])]
+_corr = {f: round(float(DATA[f].corr(DATA["SoH"])), 4) for f in FEATURES}
+
+
+@app.route("/api/analytics")
+def analytics():
+    with closing(get_db()) as conn:
+        count = conn.execute("SELECT COUNT(*) FROM predictions").fetchone()[0]
+
+    stats = {
+        "cycles": len(DATA),
+        "soh_min": round(float(DATA["SoH"].min()), 2),
+        "soh_max": round(float(DATA["SoH"].max()), 2),
+        "below80": int((DATA["SoH"] < 80).sum()),
+        "mae": round(_mae, 4),
+        "r2": round(_r2, 4),
+        "split_cycle": _split_cycle,
+        "predictions_made": int(count),
+    }
+    return jsonify(
+        stats=stats,
+        cycle=DATA["Cycle"].tolist(),
+        actual=[round(float(v), 2) for v in DATA["SoH"].tolist()],
+        predicted=_pred_insample,
+        corr=_corr,
+    )
+
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=True, use_reloader=False)

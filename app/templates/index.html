@@ -2,247 +2,391 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>EV Battery Health Dashboard</title>
-  <style>
-    :root {
-      --bg: #f4f6fb; --card: #ffffff; --text: #1d2433; --muted: #6b7385;
-      --line: #e3e7f0; --accent: #2f6fed; --good: #1a9e5c; --warn: #d99a00; --bad: #d64545;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #10141c; --card: #181e2a; --text: #e8ecf5; --muted: #9aa3b5;
-        --line: #2a3243; --accent: #6c9bff;
-      }
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--text); }
-    header { padding: 18px 24px; background: var(--card); border-bottom: 1px solid var(--line); }
-    header h1 { margin: 0; font-size: 1.3rem; }
-    header p { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
-    main { max-width: 1100px; margin: 0 auto; padding: 20px; display: grid; gap: 16px;
-           grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
-    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
-    .wide { grid-column: 1 / -1; }
-    h2 { font-size: 1rem; margin: 0 0 12px; }
-    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .field label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 3px; }
-    .field input { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px;
-                   background: var(--bg); color: var(--text); }
-    .field small { color: var(--muted); font-size: 0.7rem; }
-    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
-    button { padding: 10px 16px; border-radius: 8px; border: 1px solid var(--line); cursor: pointer;
-             background: var(--card); color: var(--text); font-size: 0.9rem; }
-    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-    #sample-note { color: var(--muted); font-size: 0.8rem; margin-top: 10px; min-height: 1.2em; }
-    #error { color: var(--bad); font-size: 0.9rem; margin-top: 10px; min-height: 1.2em; }
-    .gauge { display: block; width: 100%; max-width: 320px; margin: 0 auto; }
-    .track { fill: none; stroke: var(--line); stroke-width: 14; stroke-linecap: round; }
-    .fill { fill: none; stroke: var(--accent); stroke-width: 14; stroke-linecap: round;
-            transition: stroke-dashoffset 0.6s ease, stroke 0.3s; }
-    .big { font-size: 26px; font-weight: 700; fill: var(--text); }
-    #soh-status { text-align: center; font-size: 1.1rem; font-weight: 600; margin-top: 4px; }
-    .legend { text-align: center; color: var(--muted); font-size: 0.75rem; margin-top: 8px; }
-    .chart { width: 100%; height: auto; }
-    .grid { stroke: var(--line); stroke-width: 1; }
-    .axis { fill: var(--muted); font-size: 11px; }
-    .tableWrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { padding: 8px; text-align: left; font-size: 0.85rem; border-bottom: 1px solid var(--line); }
-    th { color: var(--muted); font-weight: 600; }
-    @media (max-width: 500px) { .fields { grid-template-columns: 1fr; } }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EV Battery Health - Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script id="config" type="application/json">{{ config | tojson }}</script>
 </head>
 <body>
-  <header>
-    <h1>EV Battery Health Dashboard</h1>
-    <p>Predict the State of Health (SoH) of a lithium-ion battery from one full discharge cycle.</p>
+
+  <!-- Left Sidebar Navigation -->
+  <aside class="app-sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="7" width="16" height="10" rx="2" ry="2"></rect>
+          <line x1="22" y1="11" x2="22" y2="13"></line>
+          <line x1="6" y1="11" x2="6" y2="13"></line>
+          <line x1="10" y1="11" x2="10" y2="13"></line>
+        </svg>
+      </div>
+      <span class="brand-title">EV Battery Health</span>
+    </div>
+
+    <ul class="sidebar-nav">
+      <li>
+        <a href="#dashboard" class="nav-link active" id="nav-dashboard">
+          <svg viewBox="0 0 24 24">
+            <rect x="3" y="3" width="7" height="9" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="5" rx="1"></rect>
+            <rect x="14" y="12" width="7" height="9" rx="1"></rect>
+            <rect x="3" y="16" width="7" height="5" rx="1"></rect>
+          </svg>
+          <span>Dashboard</span>
+        </a>
+      </li>
+      <li>
+        <a href="#predict" class="nav-link" id="nav-predict">
+          <svg viewBox="0 0 24 24">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+          <span>Predict</span>
+        </a>
+      </li>
+      <li>
+        <a href="#analytics" class="nav-link" id="nav-analytics">
+          <svg viewBox="0 0 24 24">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+          <span>Analytics</span>
+        </a>
+      </li>
+      <li>
+        <a href="#history" class="nav-link" id="nav-history">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span>History</span>
+        </a>
+      </li>
+      <li>
+        <a href="#about" class="nav-link" id="nav-about">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+          </svg>
+          <span>About model</span>
+        </a>
+      </li>
+    </ul>
+  </aside>
+
+  <!-- Top App Header -->
+  <header class="app-header">
+    <h1 class="page-title" id="page-title-text">Dashboard Overview</h1>
+    <div class="model-badge">
+      <span class="model-badge-dot"></span>
+      <span>Model: Linear Regression, 8 features</span>
+    </div>
   </header>
 
-  <main>
-    <section class="card">
-      <h2>Discharge cycle measurements</h2>
-      <div class="fields" id="fields"></div>
-      <div class="actions">
-        <button class="primary" onclick="predict()">Predict SoH</button>
-        <button onclick="fillSample()">Load sample row</button>
+  <!-- Main Viewports -->
+  <main class="app-main">
+
+    <!-- 1. DASHBOARD OVERVIEW SECTION -->
+    <section id="sec-dashboard" class="content-section active">
+      <!-- 6 KPI Summary Cards -->
+      <div class="metrics-row">
+        <div class="metric-card">
+          <div class="metric-label">Discharge cycles</div>
+          <div class="metric-value" id="metric-cycles">--</div>
+          <div class="metric-sub">Full cycles recorded</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Latest predicted SoH</div>
+          <div class="metric-value" id="metric-latest-soh">--</div>
+          <div class="metric-sub">Most recent inference</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Cycles below 80%</div>
+          <div class="metric-value" id="metric-below80">--</div>
+          <div class="metric-sub">Below EOL threshold</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Holdout MAE</div>
+          <div class="metric-value" id="metric-mae">--</div>
+          <div class="metric-sub">Last 20% test cycles</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Holdout R²</div>
+          <div class="metric-value" id="metric-r2">--</div>
+          <div class="metric-sub">Out-of-sample fit</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Predictions made</div>
+          <div class="metric-value" id="metric-predictions-count">--</div>
+          <div class="metric-sub">Saved in database</div>
+        </div>
       </div>
-      <div id="sample-note"></div>
-      <div id="error"></div>
-    </section>
 
-    <section class="card">
-      <h2>Predicted battery health</h2>
-      <svg class="gauge" viewBox="0 0 200 120">
-        <path class="track" d="M 20 100 A 80 80 0 0 1 180 100"></path>
-        <path id="gauge-arc" class="fill" d="M 20 100 A 80 80 0 0 1 180 100"
-              stroke-dasharray="251.33" stroke-dashoffset="251.33"></path>
-        <text id="soh-value" class="big" x="100" y="92" text-anchor="middle">--</text>
-      </svg>
-      <div id="soh-status">Waiting for input</div>
-      <div class="legend">Excellent 90+ &middot; Good 80-90 &middot; Fair 70-80 &middot; Poor below 70</div>
-    </section>
+      <!-- Middle Grid: Ring, Area Chart, Bar Chart -->
+      <div class="dashboard-grid-mid">
+        <!-- (a) Battery Health Ring -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Battery Health</div>
+              <div class="card-subtitle">Cycle health distribution</div>
+            </div>
+          </div>
+          <div id="ring-card-container"></div>
+        </div>
 
-    <section class="card wide">
-      <h2>SoH degradation over cycles (training data)</h2>
-      <svg id="trend" class="chart" viewBox="0 0 600 240"></svg>
-    </section>
+        <!-- (b) SoH over cycles Area Chart -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">SoH over cycles</div>
+              <div class="card-subtitle">Capacity degradation timeline</div>
+            </div>
+          </div>
+          <div class="chart-box" id="area-chart-container"></div>
+        </div>
 
-    <section class="card wide">
-      <h2>Prediction history</h2>
-      <div class="tableWrap">
-        <table>
-          <thead>
-            <tr><th>#</th><th>Time</th><th>Max time</th><th>Avg voltage</th><th>Predicted SoH (%)</th></tr>
-          </thead>
-          <tbody id="history"></tbody>
-        </table>
+        <!-- (c) Feature correlation with SoH -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Feature correlation</div>
+              <div class="card-subtitle">Ranked by |r| with SoH</div>
+            </div>
+          </div>
+          <div id="bar-chart-container"></div>
+        </div>
       </div>
-      <div class="actions"><button onclick="clearHistory()">Clear history</button></div>
+
+      <!-- Bottom Grid: Actual vs Predicted & Recent Activity -->
+      <div class="dashboard-grid-bot">
+        <!-- Actual vs Predicted Line Chart -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Actual vs predicted SoH</div>
+              <div class="card-subtitle">Model fit across all recorded cycles</div>
+            </div>
+          </div>
+          <div class="chart-box" id="line-chart-container"></div>
+        </div>
+
+        <!-- Recent Predictions List -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Recent predictions</div>
+              <div class="card-subtitle">Latest scenario calculations</div>
+            </div>
+            <a href="#history" class="view-all-btn">View all</a>
+          </div>
+          <div id="recent-predictions-list" class="recent-list"></div>
+        </div>
+      </div>
     </section>
+
+    <!-- 2. PREDICT (WHAT-IF) SECTION -->
+    <section id="sec-predict" class="content-section">
+      <div class="predict-layout">
+        <!-- Left: Form inputs -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Discharge Cycle Measurements</div>
+              <div class="card-subtitle">Enter summary statistics from one full discharge cycle</div>
+            </div>
+          </div>
+
+          <form id="predict-form">
+            <div class="form-fields-grid" id="predict-fields-container"></div>
+
+            <div class="form-actions">
+              <button type="button" class="btn btn-secondary" id="btn-load-sample">Load sample row</button>
+              <button type="submit" class="btn btn-primary" id="btn-submit-predict">Predict SoH</button>
+            </div>
+            <div id="sample-note-text" class="sample-note"></div>
+            <div id="predict-error-text" class="form-error"></div>
+          </form>
+        </div>
+
+        <!-- Right: Battery Details Phone Mockup Screen -->
+        <div class="phone-mockup">
+          <div class="phone-speaker"></div>
+          <div class="phone-card-title">Battery Details</div>
+
+          <div class="phone-ring-wrap">
+            <svg viewBox="0 0 140 140" width="140" height="140" style="transform: rotate(-90deg);">
+              <circle cx="70" cy="70" r="58" stroke="#16222f" stroke-width="12" fill="none"></circle>
+              <circle id="phone-ring-arc" cx="70" cy="70" r="58" stroke="#22c55e" stroke-width="12" fill="none"
+                      stroke-dasharray="0 364.4" stroke-linecap="round" style="transition: all 0.6s ease;"></circle>
+            </svg>
+            <div class="ring-center-content">
+              <div class="ring-center-value" id="phone-soh-val">--%</div>
+              <div class="ring-center-label" id="phone-soh-status">Awaiting Input</div>
+            </div>
+          </div>
+
+          <div class="phone-grid-stats">
+            <div class="phone-stat-box">
+              <div class="phone-stat-label">Avg Voltage</div>
+              <div class="phone-stat-val" id="phone-p-vavg">-- V</div>
+            </div>
+            <div class="phone-stat-box">
+              <div class="phone-stat-label">Avg Current</div>
+              <div class="phone-stat-val" id="phone-p-iavg">-- A</div>
+            </div>
+            <div class="phone-stat-box">
+              <div class="phone-stat-label">Discharge Time</div>
+              <div class="phone-stat-val" id="phone-p-tmax">-- s</div>
+            </div>
+            <div class="phone-stat-box">
+              <div class="phone-stat-label">Measurements</div>
+              <div class="phone-stat-val" id="phone-p-mcount">--</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. ANALYTICS SECTION -->
+    <section id="sec-analytics" class="content-section">
+      <div class="analytics-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">SoH Degradation over Cycles</div>
+              <div class="card-subtitle">Area chart with 80% EOL line & sampling interval transition</div>
+            </div>
+          </div>
+          <div class="chart-box" id="analytics-area-chart"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Actual vs Predicted SoH</div>
+              <div class="card-subtitle">In-sample line vs holdout test split (last 20%)</div>
+            </div>
+          </div>
+          <div class="chart-box" id="analytics-line-chart"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Residual Distribution (Actual - Predicted)</div>
+              <div class="card-subtitle">Error tracking across cycles with zero-reference baseline</div>
+            </div>
+          </div>
+          <div class="chart-box" id="analytics-residual-chart"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Feature Correlations with SoH</div>
+              <div class="card-subtitle">Pearson correlation coefficients sorted by absolute magnitude</div>
+            </div>
+          </div>
+          <div id="analytics-bar-chart"></div>
+        </div>
+      </div>
+
+      <div class="analytics-note">
+        <strong>Model Evaluation Methodology:</strong> The predicted line comes from the saved model fitted on all 168 cycles, so it is in-sample. The holdout MAE and R2 in the cards come from a copy fitted on the first 80% of cycles.
+      </div>
+    </section>
+
+    <!-- 4. HISTORY SECTION -->
+    <section id="sec-history" class="content-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Prediction History</div>
+            <div class="card-subtitle">Saved inferences from SQLite database</div>
+          </div>
+          <button class="btn btn-secondary" id="btn-clear-history">Clear history</button>
+        </div>
+
+        <div class="history-table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Created At</th>
+                <th>Predicted SoH</th>
+                <th>Maximum Time</th>
+                <th>Average Voltage</th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. ABOUT MODEL SECTION -->
+    <section id="sec-about" class="content-section">
+      <div class="about-grid">
+        <div class="about-card">
+          <h3>
+            <svg viewBox="0 0 24 24" width="18" height="18" stroke="#22c55e" stroke-width="2" fill="none">
+              <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+            </svg>
+            <span>Model & Capacity Formulation</span>
+          </h3>
+          <p>
+            State of Health (SoH) is discharge capacity divided by the original capacity. Average current multiplied by discharge time reproduces capacity, so this model works as a capacity estimator for full constant-current discharges.
+          </p>
+          <p>
+            The machine learning pipeline combines <code>StandardScaler</code> feature normalization with <code>LinearRegression</code>.
+          </p>
+          <p>
+            <strong>8 Model Input Features (in pipeline order):</strong>
+          </p>
+          <ul>
+            <li>Measurement Count</li>
+            <li>Average Voltage (V)</li>
+            <li>Minimum Voltage (V)</li>
+            <li>Maximum Voltage (V)</li>
+            <li>Average Current (A)</li>
+            <li>Minimum Current (A)</li>
+            <li>Maximum Current (A)</li>
+            <li>Maximum Time (s)</li>
+          </ul>
+        </div>
+
+        <div class="about-card">
+          <h3>
+            <svg viewBox="0 0 24 24" width="18" height="18" stroke="#22c55e" stroke-width="2" fill="none">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+            <span>Dataset & Operating Limitations</span>
+          </h3>
+          <p>
+            <strong>Dataset:</strong> EV Lithium Ion Battery State of Health Dataset, Mendeley Data, 168 discharge cycles, one battery, 24 C.
+          </p>
+          <p>
+            <strong>Operational Boundaries:</strong>
+          </p>
+          <ul>
+            <li>Single battery cell tested under controlled laboratory conditions; not validated on other battery chemistries or form factors.</li>
+            <li>No live EV or BMS connection; predictions are based on post-cycle summary statistics.</li>
+            <li>Inputs far outside the training range are rejected with an explicit boundary check to prevent out-of-domain extrapolation.</li>
+            <li>Upward capacity shifts (such as near cycle 313) are labeled as jumps without asserting speculative physical causes.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
   </main>
 
-  <script id="config" type="application/json">{{ config | tojson }}</script>
+  <!-- Global Tooltip Element -->
+  <div id="chart-tooltip"></div>
 
-  <script>
-    const CFG = JSON.parse(document.getElementById("config").textContent);
-    const FEATURES = CFG.features;
-    const RANGES = CFG.ranges;
-    const $ = id => document.getElementById(id);
-    let TREND = null;
-    let lastSoh = null;
-
-    const fmt = v => Number(v.toPrecision(4)).toString();
-
-    FEATURES.forEach(f => {
-      const wrap = document.createElement("div");
-      wrap.className = "field";
-      const lab = document.createElement("label");
-      lab.htmlFor = f;
-      lab.textContent = f.replace(/_/g, " ");
-      const inp = document.createElement("input");
-      inp.type = "number";
-      inp.step = "any";
-      inp.id = f;
-      const hint = document.createElement("small");
-      hint.textContent = "Training range: " + fmt(RANGES[f][0]) + " to " + fmt(RANGES[f][1]);
-      wrap.append(lab, inp, hint);
-      $("fields").appendChild(wrap);
-    });
-
-    function status(soh) {
-      if (soh >= 90) return ["Excellent", "var(--good)"];
-      if (soh >= 80) return ["Good", "var(--good)"];
-      if (soh >= 70) return ["Fair", "var(--warn)"];
-      return ["Poor", "var(--bad)"];
-    }
-
-    function showResult(soh) {
-      const pct = Math.max(0, Math.min(100, soh));
-      const arc = $("gauge-arc");
-      const [text, color] = status(soh);
-      arc.style.strokeDashoffset = 251.33 * (1 - pct / 100);
-      arc.style.stroke = color;
-      $("soh-value").textContent = soh.toFixed(2) + "%";
-      $("soh-status").textContent = text;
-      $("soh-status").style.color = color;
-      lastSoh = soh;
-      drawTrend();
-    }
-
-    function drawTrend() {
-      if (!TREND) return;
-      const W = 600, H = 240;
-      const m = { l: 44, r: 12, t: 12, b: 30 };
-      const xs = TREND.cycle, ys = TREND.soh;
-      const xmin = Math.min(...xs), xmax = Math.max(...xs);
-      const ymin = 50, ymax = 105;
-      const X = v => m.l + (v - xmin) / (xmax - xmin) * (W - m.l - m.r);
-      const Y = v => H - m.b - (Math.max(ymin, Math.min(ymax, v)) - ymin) / (ymax - ymin) * (H - m.t - m.b);
-
-      let s = "";
-      for (let g = 50; g <= 100; g += 10) {
-        s += '<line class="grid" x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + Y(g) + '" y2="' + Y(g) + '"></line>';
-        s += '<text class="axis" text-anchor="end" x="' + (m.l - 6) + '" y="' + (Y(g) + 4) + '">' + g + '</text>';
-      }
-      [xmin, Math.round((xmin + xmax) / 2), xmax].forEach(c => {
-        s += '<text class="axis" text-anchor="middle" x="' + X(c) + '" y="' + (H - 8) + '">' + c + '</text>';
-      });
-      s += '<text class="axis" text-anchor="middle" x="' + ((W + m.l) / 2) + '" y="' + (H + 2) + '"></text>';
-
-      const pts = xs.map((x, i) => X(x) + "," + Y(ys[i])).join(" ");
-      s += '<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="' + pts + '"></polyline>';
-
-      s += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + Y(80) + '" y2="' + Y(80) +
-           '" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="6 4"></line>';
-      s += '<text class="axis" x="' + (W - m.r - 4) + '" y="' + (Y(80) - 5) + '" text-anchor="end" fill="var(--warn)">80% line</text>';
-
-      if (lastSoh !== null) {
-        s += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + Y(lastSoh) + '" y2="' + Y(lastSoh) +
-             '" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="3 3"></line>';
-        s += '<text class="axis" x="' + (m.l + 4) + '" y="' + (Y(lastSoh) - 5) + '" fill="var(--bad)">Latest prediction ' +
-             lastSoh.toFixed(2) + '%</text>';
-      }
-      $("trend").innerHTML = s;
-    }
-
-    async function loadTrend() {
-      const res = await fetch("/api/trend");
-      TREND = await res.json();
-      drawTrend();
-    }
-
-    async function loadHistory() {
-      const res = await fetch("/history");
-      const rows = await res.json();
-      const body = $("history");
-      body.innerHTML = "";
-      rows.forEach(r => {
-        const tr = document.createElement("tr");
-        [r.id, r.created_at, r.Maximum_Time, r.Average_Voltage.toFixed(3), r.predicted_soh].forEach(v => {
-          const td = document.createElement("td");
-          td.textContent = v;
-          tr.appendChild(td);
-        });
-        body.appendChild(tr);
-      });
-    }
-
-    async function fillSample() {
-      const res = await fetch("/api/sample");
-      const s = await res.json();
-      FEATURES.forEach(f => { $(f).value = s.values[f]; });
-      $("sample-note").textContent =
-        "Loaded a real row from the dataset (cycle " + s.cycle + ", actual SoH " + s.soh.toFixed(2) + "%).";
-      $("error").textContent = "";
-    }
-
-    async function predict() {
-      const payload = {};
-      FEATURES.forEach(f => { payload[f] = $(f).value; });
-      const res = await fetch("/predict", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (res.ok) {
-        $("error").textContent = "";
-        showResult(data.soh);
-        loadHistory();
-      } else {
-        $("error").textContent = data.error;
-      }
-    }
-
-    async function clearHistory() {
-      if (!confirm("Delete all saved predictions?")) return;
-      await fetch("/api/clear", { method: "POST" });
-      loadHistory();
-    }
-
-    loadTrend();
-    loadHistory();
-  </script>
+  <!-- Client Application Script -->
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>
