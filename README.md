@@ -1,5 +1,11 @@
 # EV Battery Health Prediction Using Machine Learning
 
+**Live demo:** https://ev-battery-health-prediction-x3ll.onrender.com
+
+The demo runs on a free Render web service. It sleeps after 15 minutes without
+traffic, so the first request can take about a minute. Prediction history is stored
+in a local SQLite file and is cleared whenever the service restarts or redeploys.
+
 Predicts the State of Health (SoH, in %) of a lithium-ion battery from summary
 statistics of one full discharge cycle, and serves the model through a web dashboard.
 
@@ -93,6 +99,12 @@ python -m streamlit run app/streamlit_app.py
 | GET /api/analytics | Summary numbers, actual vs predicted, correlations |
 | POST /api/clear | Delete all saved predictions |
 | GET /dashboard | Redirects to the Analytics section |
+
+## Deployment
+Deployed as a Render web service from this GitHub repository.
+- Build command: `pip install -r requirements.txt`
+- Start command: `gunicorn app.app:app`
+- Python version: `python 3`
 
 ## Limitations
 - One battery, one temperature (24 C), 168 cycles. Not validated on other batteries.
