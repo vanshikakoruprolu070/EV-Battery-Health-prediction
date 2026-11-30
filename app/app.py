@@ -6,7 +6,7 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify,redirect, render_template, request
 from sklearn.base import clone
 from sklearn.metrics import mean_absolute_error, r2_score
 
@@ -52,6 +52,10 @@ init_db()
 def home():
     config = {"features": FEATURES, "ranges": RANGES}
     return render_template("index.html", config=config)
+
+@app.route("/dashboard")
+def dashboard():
+    return redirect("/#analytics")
 
 
 @app.route("/predict", methods=["POST"])
